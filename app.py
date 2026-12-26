@@ -41,9 +41,9 @@ if source_mode == "Upload a video file":
     uploaded_video = st.file_uploader(
         "Choose an authorized video file",
         type=["mp4", "mov", "webm", "avi", "mkv"],
-        help="MP4 is recommended. The file is uploaded to this Streamlit app and analyzed by Gemini."
+        help="MP4 recommended. Maximum upload size: 550 MB."
     )
-    st.info("Recommended: MP4 video, ideally under 200 MB. Only upload videos you own or are authorized to edit and republish.")
+st.info("Recommended: MP4 video, up to 550 MB. Only upload videos you own or are authorized to edit and republish.")
 else:
     st.subheader("Use a YouTube link")
     url = st.text_input("Public YouTube video URL", placeholder="https://www.youtube.com/watch?v=...")
