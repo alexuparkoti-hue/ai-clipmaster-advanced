@@ -1,5 +1,6 @@
 import json
 import re
+import time
 from google import genai
 from google.genai import types
 
@@ -9,13 +10,68 @@ def parse_json(text):
     value = re.sub(r"\s*```$", "", value)
     return json.loads(value)
 
+def _model_candidates(preferred):
+    """Try the user's choice first, then current documented fallback models."""
+    candidates = [preferred, "gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-3.5-flash"]
+    unique = []
+    for name in candidates:
+        name = (name or "").strip().removeprefix("models/")
+        if name and name not in unique:
+            unique.append(name)
+    return unique
+
+
+def _is_model_unavailable(exc):
+    message = str(exc).lower()
+    return any(token in message for token in (
+        "404", "not_found", "not found", "no longer available",
+        "is not supported", "unsupported model", "model not found"
+    ))
+
+
+def _is_temporary(exc):
+    message = str(exc).lower()
+    return any(token in message for token in (
+        "503", "unavailable", "429", "resource_exhausted", "500",
+        "internal error", "deadline exceeded", "temporarily"
+    ))
+
+
+def _generate_with_fallback(client, preferred_model, contents, config):
+    last_error = None
+    for model_name in _model_candidates(preferred_model):
+        # Retry temporary capacity/rate errors before moving to another model.
+        for attempt in range(3):
+            try:
+                response = client.models.generate_content(
+                    model=model_name, contents=contents, config=config
+                )
+                if not getattr(response, "text", None):
+                    raise RuntimeError(f"Gemini model {model_name} returned an empty response.")
+                return response
+            except Exception as exc:
+                last_error = exc
+                if _is_model_unavailable(exc):
+                    break
+                if _is_temporary(exc) and attempt < 2:
+                    time.sleep(2 ** (attempt + 1))
+                    continue
+                if _is_temporary(exc):
+                    break
+                raise
+    raise RuntimeError(
+        "Gemini could not process this request with the selected or fallback models. "
+        f"Last error: {last_error}"
+    ) from last_error
+
+
 def analyze_youtube_url(youtube_url, api_key, model, count, min_len, max_len):
     client = genai.Client(api_key=api_key)
     prompt = f"""
 You are an expert short-form video editor. Analyze the actual video at the supplied public YouTube URL.
 Select up to {count} distinct, engaging, self-contained moments suitable for vertical social clips.
 Each clip must be between {min_len} and {max_len} seconds. Use timestamps in seconds from the start of
-the original video. Prefer strong hooks, complete thoughts, useful or surprising information, emotional
+ the original video. Prefer strong hooks, complete thoughts, useful or surprising information, emotional
 clarity and satisfying endings. Avoid overlap where possible. Do not invent events or spoken words.
 For each clip, provide 2-5 concise caption segments with absolute video timestamps in seconds.
 Return ONLY valid JSON in this exact structure:
@@ -35,17 +91,14 @@ Return ONLY valid JSON in this exact structure:
 }}
 Scores are heuristic potential scores, not view predictions. Return JSON only.
 """
-    response = client.models.generate_content(
-        model=model,
-        contents=types.Content(parts=[
-            types.Part(file_data=types.FileData(file_uri=youtube_url)),
-            types.Part(text=prompt),
-        ]),
-        config=types.GenerateContentConfig(
-            response_mime_type="application/json",
-            temperature=0.3,
-        ),
+    contents = types.Content(parts=[
+        types.Part(file_data=types.FileData(file_uri=youtube_url)),
+        types.Part(text=prompt),
+    ])
+    config = types.GenerateContentConfig(
+        response_mime_type="application/json",
     )
+    response = _generate_with_fallback(client, model, contents, config)
     data = parse_json(response.text)
     clips = data.get("clips", [])
     valid = []
@@ -79,9 +132,9 @@ Context: {clip.get('score_reason', '')}
 Return JSON only: {{"caption":"...","hashtags":["shorts","reels"]}}
 """
     try:
-        response = client.models.generate_content(
-            model=model, contents=prompt,
-            config=types.GenerateContentConfig(response_mime_type="application/json", temperature=0.5)
+        response = _generate_with_fallback(
+            client, model, prompt,
+            types.GenerateContentConfig(response_mime_type="application/json")
         )
         data = parse_json(response.text)
         return {"caption": str(data.get("caption", clip.get("title", ""))),
