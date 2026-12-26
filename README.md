@@ -1,43 +1,32 @@
-# AI ClipMaster Advanced — URL Mode Fix
+# AI ClipMaster Advanced
 
-## What changed
-- Removed `youtube-transcript-api` completely.
-- Gemini analyzes a public YouTube URL directly using its video-understanding input.
-- Gemini returns clip timestamps, short caption segments, titles and a heuristic potential score.
-- yt-dlp downloads the authorized source media for local clip rendering, when YouTube permits access.
-- OpenCV/FFmpeg renders vertical 9:16 MP4 clips with optional face-aware crop, title sticker and caption overlays.
-- Downloads include MP4, SRT subtitles and JSON social metadata.
+Streamlit app that turns an authorized source video into vertical 9:16 clips for YouTube Shorts and Facebook Reels.
 
-## Important limitations
-1. Gemini's direct YouTube URL input is a preview feature and supports public YouTube videos. Private/unlisted videos may not work. Check current model/feature availability and quotas.
-2. This fix avoids the blocked `youtube-transcript-api` request. It does NOT guarantee that yt-dlp can download from Streamlit Cloud. If YouTube blocks the Streamlit server's download request, the app cannot physically create an MP4 from the URL on that host. Do not use proxies, cookies from other accounts, or methods intended to bypass access controls.
-3. Use only videos you own or are authorized to download, edit and republish.
-4. AI timestamps and caption segments are estimates. Review every clip.
-5. Streamlit Community Cloud has limited CPU/RAM/time. Start with short public videos. A dedicated processing server may be needed for production.
+## Two source modes
 
-## Update existing GitHub repository
-Replace these three files in your existing repository:
-- `app.py`
-- `ai_tools.py`
-- `clip_engine.py`
+### 1. Upload a video file (recommended on Streamlit Cloud)
+- Upload MP4, MOV, WEBM, AVI or MKV.
+- Gemini analyzes the uploaded video through the Gemini Files API.
+- The app renders clips from the uploaded local source. No YouTube downloader is used.
 
-Also replace `requirements.txt` and keep `packages.txt` and `.streamlit/config.toml`.
-Delete the old dependency `youtube-transcript-api` from requirements.txt (the new file already does this).
+### 2. YouTube URL
+- Gemini analyzes a public YouTube URL.
+- `yt-dlp` then attempts to download the source for rendering.
+- Streamlit Cloud IPs may receive HTTP 403 from YouTube. If that happens, use Upload a video file instead. This app does not bypass access restrictions.
 
-## Streamlit redeployment
-1. Open your GitHub repository.
-2. Open each file above, click the pencil/edit icon, replace all contents with the matching file from this package, and commit changes. Alternatively upload the files and choose to replace existing files.
-3. Confirm `.streamlit/config.toml` remains at the repository root inside the `.streamlit` folder.
-4. Open Streamlit Community Cloud → your app → Manage app.
-5. Streamlit normally detects the GitHub commit and redeploys automatically. If not, use the app menu to reboot/redeploy.
-6. Wait for dependency installation to finish, then refresh the app.
-7. Enter your Gemini API key again and test with a short, public video you are authorized to reuse.
+## Setup
+1. Push the project files to GitHub.
+2. Deploy `app.py` with Streamlit Community Cloud.
+3. Add your Gemini API key in the app sidebar.
+4. Select **Upload a video file**, upload an authorized MP4, and generate clips.
 
-## Files
-- `app.py`: Streamlit interface and workflow
-- `ai_tools.py`: Gemini direct YouTube URL analysis and social metadata
-- `clip_engine.py`: vertical crop, face detection, overlays, SRT and FFmpeg mux
-- `requirements.txt`: Python dependencies
-- `packages.txt`: FFmpeg system package
-- `.streamlit/config.toml`: Streamlit settings
-- `.gitignore`: ignores local secrets and generated media
+## File size
+`.streamlit/config.toml` sets Streamlit's upload limit to 200 MB. Gemini file-processing limits and available API quotas also apply. For best results, start with a short MP4.
+
+## Output
+- Vertical MP4 clips (1080x1920)
+- SRT subtitle files
+- Social caption and hashtag metadata
+- ZIP containing all outputs
+
+Only upload or process videos that you own or are authorized to download, edit and republish.
