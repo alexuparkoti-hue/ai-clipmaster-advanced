@@ -4,3 +4,4 @@ google-genai>=1.0.0
 opencv-python-headless>=4.9.0
 numpy>=1.26
 Pillow>=10.0
+opencv-contrib-python-headless==4.10.0.84
