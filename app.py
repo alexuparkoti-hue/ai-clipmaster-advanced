@@ -41,10 +41,11 @@ if source_mode == "Upload a video file":
     st.subheader("Upload your video")
 
     uploaded_video = st.file_uploader(
-        "Choose an authorized video file",
-        type=["mp4", "mov", "webm", "avi", "mkv"],
-        help="MP4 is recommended. Maximum upload size: 550 MB."
-    )
+    "Choose an authorized video file",
+    type=["mp4", "mov", "webm", "avi", "mkv"],
+    help="Maximum upload size: 550 MB",
+    max_upload_size=550
+)
 
     st.info(
         "Recommended: MP4 video, up to 550 MB. "
