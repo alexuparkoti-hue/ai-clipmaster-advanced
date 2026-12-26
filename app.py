@@ -36,24 +36,33 @@ source_mode = st.radio(
 )
 url = ""
 uploaded_video = None
+
 if source_mode == "Upload a video file":
     st.subheader("Upload your video")
+
     uploaded_video = st.file_uploader(
         "Choose an authorized video file",
         type=["mp4", "mov", "webm", "avi", "mkv"],
-        help="MP4 recommended. Maximum upload size: 550 MB."
+        help="MP4 is recommended. Maximum upload size: 550 MB."
     )
-st.info("Recommended: MP4 video, up to 550 MB. Only upload videos you own or are authorized to edit and republish.")
+
+    st.info(
+        "Recommended: MP4 video, up to 550 MB. "
+        "Only upload videos you own or are authorized to edit and republish."
+    )
+
 else:
     st.subheader("Use a YouTube link")
-    url = st.text_input("Public YouTube video URL", placeholder="https://www.youtube.com/watch?v=...")
-    st.info("YouTube URL analysis may work even when downloading is blocked. If the server receives HTTP 403, use Upload a video file instead.")
+    url = st.text_input(
+        "Public YouTube video URL",
+        placeholder="https://www.youtube.com/watch?v=..."
+    )
 
-def valid_youtube_url(value):
-    return bool(re.match(
-        r"^https?://(?:www\.)?(?:youtube\.com/watch\?v=|youtu\.be/|youtube\.com/shorts/)([A-Za-z0-9_-]{11})(?:[?&/#]|$)",
-        (value or "").strip()
-    ))
+    st.info(
+        "YouTube URL analysis may work even when downloading is blocked. "
+        "If the server receives HTTP 403, use Upload a video file instead."
+    )
+
 
 def download_source(video_url, folder):
     template = str(Path(folder) / "source.%(ext)s")
