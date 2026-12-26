@@ -26,7 +26,7 @@ url = st.text_input("Public YouTube video URL", placeholder="https://www.youtube
 st.info("Use only videos you own or are authorized to download, edit, and republish. Gemini's direct YouTube URL analysis currently requires a public video.")
 
 def valid_youtube_url(value):
-    return bool(re.match(r"^https?://(www\\.)?(youtube\\.com/watch\\?v=|youtu\\.be/|youtube\\.com/shorts/)[A-Za-z0-9_-]{11}", value.strip()))
+    return bool(re.match(r"^https?://(?:www\.)?(?:youtube\.com/watch\?v=|youtu\.be/|youtube\.com/shorts/)([A-Za-z0-9_-]{11})(?:[?&/#]|$)", value.strip()))
 
 def download_source(video_url, folder):
     template = str(Path(folder) / "source.%(ext)s")
