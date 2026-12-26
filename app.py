@@ -29,19 +29,63 @@ def valid_youtube_url(value):
     return bool(re.match(r"^https?://(?:www\.)?(?:youtube\.com/watch\?v=|youtu\.be/|youtube\.com/shorts/)([A-Za-z0-9_-]{11})(?:[?&/#]|$)", value.strip()))
 
 def download_source(video_url, folder):
+    """
+    Download a video using progressively broader yt-dlp format selectors.
+    Some YouTube videos do not expose an MP4 or <=720p format, so do not
+    require those filters for every video.
+    """
     template = str(Path(folder) / "source.%(ext)s")
-    opts = {
-        "format": "best[height<=720][ext=mp4]/best[height<=720]/best",
-        "outtmpl": template, "merge_output_format": "mp4",
-        "noplaylist": True, "quiet": True, "no_warnings": True,
-        "retries": 2, "fragment_retries": 2,
-    }
-    with YoutubeDL(opts) as ydl:
-        ydl.download([video_url])
-    files = [p for p in Path(folder).glob("source.*") if p.suffix.lower() in {".mp4", ".mkv", ".webm", ".mov"}]
-    if not files:
-        raise RuntimeError("YouTube did not provide a downloadable media file to this Streamlit server.")
-    return str(files[0])
+    format_choices = [
+        "best[height<=720]/best",       # Prefer a smaller progressive file
+        "best",                         # Any single-file format yt-dlp can select
+        "bestvideo*+bestaudio/best",    # Separate video/audio streams if needed
+    ]
+    last_error = None
+
+    for format_choice in format_choices:
+        # Remove partial downloads from a failed selector attempt.
+        for old_file in Path(folder).glob("source.*"):
+            if old_file.is_file():
+                try:
+                    old_file.unlink()
+                except OSError:
+                    pass
+
+        opts = {
+            "format": format_choice,
+            "outtmpl": template,
+            "merge_output_format": "mp4",
+            "noplaylist": True,
+            "quiet": True,
+            "no_warnings": True,
+            "retries": 2,
+            "fragment_retries": 2,
+            "extractor_retries": 2,
+            "socket_timeout": 30,
+        }
+        try:
+            with YoutubeDL(opts) as ydl:
+                ydl.download([video_url])
+
+            files = [
+                p for p in Path(folder).glob("source.*")
+                if p.is_file() and p.suffix.lower() in {".mp4", ".mkv", ".webm", ".mov"}
+                and not p.name.endswith((".part", ".ytdl"))
+            ]
+            if files:
+                return str(max(files, key=lambda p: p.stat().st_size))
+            last_error = RuntimeError("yt-dlp finished but did not create a video file.")
+        except Exception as exc:
+            last_error = exc
+
+    raise RuntimeError(
+        "YouTube did not provide a format this Streamlit server could download. "
+        "The app tried a 720p-or-lower format, the best single-file format, "
+        "and separate video/audio streams. This can happen when YouTube restricts "
+        "cloud-server access or the video has no formats available to this server. "
+        "Use a video you own and have permission to download, or a supported "
+        "authorized media source. Details: " + str(last_error)
+    )
 
 def make_zip(items, target):
     with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as z:
