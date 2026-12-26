@@ -12,7 +12,7 @@ st.caption("YouTube URL → Gemini video understanding → vertical Shorts and R
 with st.sidebar:
     st.header("AI & export settings")
     api_key = st.text_input("Gemini API key", type="password")
-    model = st.text_input("Gemini model", value="gemini-3.8-flash")
+    model = st.text_input("Gemini model", value="gemini-3.5-flash-lite", help="Recommended default. If unavailable or overloaded, the app retries and tries supported fallback models automatically.")
     st.divider()
     clip_count = st.slider("Number of clips", 1, 8, 4)
     min_len = st.slider("Minimum clip duration (seconds)", 15, 45, 20)
@@ -63,7 +63,7 @@ if st.button("✨ Analyze YouTube URL and generate clips", type="primary", disab
     st.session_state.clips = []
     try:
         with st.status("Processing your YouTube video…", expanded=True) as status:
-            st.write("1/4 · Asking Gemini to analyze the public YouTube URL (no YouTube transcript API)")
+            st.write("1/4 · Asking Gemini to analyze the public YouTube URL (automatic retries and model fallback enabled)")
             suggestions = analyze_youtube_url(
                 youtube_url=url, api_key=api_key, model=model,
                 count=clip_count, min_len=min_len, max_len=max_len
